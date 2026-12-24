@@ -1,0 +1,63 @@
+name: Build Dinky app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-app.yml"
+      - "Package.swift"
+      - "Package.resolved"
+      - "Sources/**"
+      - "Resources/**"
+      - "scripts/bundle.sh"
+      - "scripts/check-universal.sh"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dinky-app-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Native Apple Silicon runner; the release bundle script builds arm64 + x86_64.
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Show build environment
+        run: |
+          sw_vers
+          uname -m
+          swift --version
+          xcodebuild -version
+
+      - name: Build and bundle universal app
+        env:
+          # Ad-hoc signing avoids depending on the upstream developer's private certificate.
+          # This artifact is for local testing, not public distribution or notarized release.
+          IDENTITY: "-"
+          VERSION: "0.35-dev"
+          BUILD: ${{ github.run_number }}
+        run: scripts/bundle.sh
+
+      - name: Verify app bundle and architectures
+        run: |
+          test -d build/dinky.app
+          test -x build/dinky.app/Contents/MacOS/dinky
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" build/dinky.app/Contents/Info.plist
+          codesign --verify --deep --strict --verbose=2 build/dinky.app
+          file build/dinky.app/Contents/MacOS/dinky
+          lipo -archs build/dinky.app/Contents/MacOS/dinky
+
+      - name: Upload app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dinky-macos-universal-${{ github.run_number }}
+          path: build/dinky.app
+          if-no-files-found: error
+          retention-days: 14
