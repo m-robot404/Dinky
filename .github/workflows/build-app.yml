@@ -41,7 +41,7 @@ jobs:
           # Ad-hoc signing avoids depending on the upstream developer's private certificate.
           # This artifact is for local testing, not public distribution or notarized release.
           IDENTITY: "-"
-          VERSION: "0.35-dev"
+          VERSION: "0.35-dev2"
           BUILD: ${{ github.run_number }}
         run: scripts/bundle.sh
 
