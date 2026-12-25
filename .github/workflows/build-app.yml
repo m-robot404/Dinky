@@ -22,8 +22,8 @@ concurrency:
 
 jobs:
   build:
-    # Native Apple Silicon runner; the release bundle script builds arm64 + x86_64.
-    runs-on: macos-26
+    # Intel runner used to bypass the stalled Apple Silicon queue; SwiftPM cross-builds arm64 + x86_64.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - name: Check out source
