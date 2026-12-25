@@ -54,19 +54,25 @@ jobs:
           file build/dinky.app/Contents/MacOS/dinky
           lipo -archs build/dinky.app/Contents/MacOS/dinky
 
-      - name: Stage app bundle for artifact
+      - name: Package app for macOS download
         run: |
           mkdir -p dist
-          ditto build/dinky.app dist/Dinky.app
-          test -d dist/Dinky.app/Contents
-          test -x dist/Dinky.app/Contents/MacOS/dinky
-          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" dist/Dinky.app/Contents/Info.plist
+          # Preserve bundle symlinks, executable modes, and resource forks.
+          ditto -c -k --sequesterRsrc --keepParent build/dinky.app dist/Dinky.app.zip
+          mkdir -p "$RUNNER_TEMP/dinky-zip-check"
+          ditto -x -k dist/Dinky.app.zip "$RUNNER_TEMP/dinky-zip-check"
+          test -d "$RUNNER_TEMP/dinky-zip-check/dinky.app/Contents"
+          test -x "$RUNNER_TEMP/dinky-zip-check/dinky.app/Contents/MacOS/dinky"
+          codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/dinky-zip-check/dinky.app"
 
-      - name: Upload app artifact
+          # Also provide a drag-and-drop disk image.
+          hdiutil create -volname Dinky -srcfolder build/dinky.app -ov -format UDZO dist/Dinky.dmg
+          hdiutil verify dist/Dinky.dmg
+
+      - name: Upload app packages
         uses: actions/upload-artifact@v4
         with:
           name: dinky-macos-universal-${{ github.run_number }}
-          # Upload the parent directory so the ZIP retains the Dinky.app wrapper.
           path: dist/
           if-no-files-found: error
           retention-days: 14
