@@ -54,10 +54,19 @@ jobs:
           file build/dinky.app/Contents/MacOS/dinky
           lipo -archs build/dinky.app/Contents/MacOS/dinky
 
+      - name: Stage app bundle for artifact
+        run: |
+          mkdir -p dist
+          ditto build/dinky.app dist/Dinky.app
+          test -d dist/Dinky.app/Contents
+          test -x dist/Dinky.app/Contents/MacOS/dinky
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" dist/Dinky.app/Contents/Info.plist
+
       - name: Upload app artifact
         uses: actions/upload-artifact@v4
         with:
           name: dinky-macos-universal-${{ github.run_number }}
-          path: build/dinky.app
+          # Upload the parent directory so the ZIP retains the Dinky.app wrapper.
+          path: dist/
           if-no-files-found: error
           retention-days: 14
